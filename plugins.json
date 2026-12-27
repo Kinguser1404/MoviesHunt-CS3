@@ -1,0 +1,25 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/Kinguser1404/MoviesHunt-CS3/main/MoviesHunt.cs3",
+    "status": 1,
+    "version": 3,
+    "name": "MoviesHunt",
+    "internalName": "MoviesHunt",
+    "authors": [
+      "Faisal",
+      "CustomFix"
+    ],
+    "description": "Fixed MoviesHunt provider (/lookup.php JSON search, h4/h5 AbhiLinks series support, movieshunt.cam domain, HubCloud/VCloud/GDFlix extractors).",
+    "fileSize": 50025,
+    "repositoryUrl": "https://github.com/Kinguser1404/MoviesHunt-CS3",
+    "language": "hi",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime"
+    ],
+    "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
+    "apiVersion": 1,
+    "fileHash": "sha256-e148354bceac70812358f9e934670f39584172c46e4ef8e14b5f6c6ff25c30b2"
+  }
+]

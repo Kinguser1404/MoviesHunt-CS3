@@ -1,0 +1,9 @@
+{
+  "name": "MoviesHunt Fix",
+  "description": "Fixed MoviesHunt CloudStream 3 extension (v3) with /lookup.php JSON search and h4/h5 AbhiLinks series support.",
+  "manifestVersion": 1,
+  "repositoryUrl": "https://github.com/Kinguser1404/MoviesHunt-CS3",
+  "pluginLists": [
+    "https://raw.githubusercontent.com/Kinguser1404/MoviesHunt-CS3/main/plugins.json"
+  ]
+}
