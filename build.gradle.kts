@@ -41,7 +41,7 @@ subprojects {
     }
 
     android {
-        namespace = "com.hunt"
+        namespace = "com.huntfix"
 
         defaultConfig {
             minSdk = 21

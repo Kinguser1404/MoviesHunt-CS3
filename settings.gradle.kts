@@ -1,2 +1,2 @@
-rootProject.name = "MoviesHuntPlugins"
-include("MoviesHunt")
+rootProject.name = "MoviesHuntFixPlugins"
+include("MoviesHuntFix")

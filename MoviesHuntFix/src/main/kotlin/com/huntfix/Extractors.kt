@@ -1,9 +1,10 @@
-package com.hunt
+package com.huntfix
 
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.base64Decode
 import com.lagradost.cloudstream3.utils.*
+import org.json.JSONObject
 import java.net.URI
 
 private fun extractBaseUrl(url: String): String {
@@ -49,6 +50,7 @@ open class HubCloud : ExtractorApi() {
         """var\s+url\s*=\s*atob\s*\(\s*atob\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\)"""
     )
     private val pxlRegex = Regex("""var\s+pxl\s*=\s*["']([^"']+)["']""")
+    private val packJsonRegex = Regex("""const\s+packData\s*=\s*JSON\.parse\s*\(\s*`([\s\S]*?)`\s*\)""")
 
     private fun extractDoubleAtob(html: String): String? {
         val encoded = doubleAtobRegex.find(html)?.groupValues?.getOrNull(1) ?: return null
@@ -75,6 +77,30 @@ open class HubCloud : ExtractorApi() {
         callback: (ExtractorLink) -> Unit
     ) {
         val pageBase = extractBaseUrl(url)
+
+        // Handle HubCloud pack pages (/video/packs/...) by extracting embedded packData JSON
+        if (url.contains("/video/packs/", ignoreCase = true)) {
+            val packHtml = app.get(url, referer = referer ?: "$pageBase/").text
+            val jsonRaw = packJsonRegex.find(packHtml)?.groupValues?.getOrNull(1) ?: return
+            val files = try {
+                JSONObject(jsonRaw).optJSONArray("files")
+            } catch (_: Throwable) {
+                null
+            } ?: return
+
+            for (i in 0 until files.length()) {
+                val f = files.optJSONObject(i) ?: continue
+                val shareId = f.optString("share_id").trim()
+                if (shareId.isEmpty()) continue
+                val epUrl = "$pageBase/video/$shareId"
+                try {
+                    getUrl(epUrl, url, subtitleCallback, callback)
+                } catch (_: Throwable) {
+                }
+            }
+            return
+        }
+
         val firstRes = app.get(url, referer = referer ?: "$pageBase/")
         val firstHtml = firstRes.text
         val firstDoc = firstRes.document
@@ -122,7 +148,7 @@ open class HubCloud : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [FSLv2]$labelSuffix",
+                                name = "MoviesHunt Fix [FSLv2]$labelSuffix",
                                 url = link,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -136,7 +162,7 @@ open class HubCloud : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [FSL]$labelSuffix",
+                                name = "MoviesHunt Fix [FSL]$labelSuffix",
                                 url = link,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -150,7 +176,7 @@ open class HubCloud : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [Direct]$labelSuffix",
+                                name = "MoviesHunt Fix [Direct]$labelSuffix",
                                 url = link,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -165,7 +191,7 @@ open class HubCloud : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [Pixeldrain]$labelSuffix",
+                                name = "MoviesHunt Fix [Pixeldrain]$labelSuffix",
                                 url = pxl,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -185,7 +211,7 @@ open class HubCloud : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [10Gbps]$labelSuffix",
+                                name = "MoviesHunt Fix [10Gbps]$labelSuffix",
                                 url = finalUrl,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -204,7 +230,7 @@ open class HubCloud : ExtractorApi() {
                                 callback.invoke(
                                     newExtractorLink(
                                         source = name,
-                                        name = "MoviesHunt [Buzz]$labelSuffix",
+                                        name = "MoviesHunt Fix [Buzz]$labelSuffix",
                                         url = absDl,
                                         type = ExtractorLinkType.VIDEO
                                     ) {
@@ -227,9 +253,24 @@ open class HubCloud : ExtractorApi() {
     }
 }
 
+class HubCloudMov : HubCloud() {
+    override val name: String = "HubCloud MOV"
+    override val mainUrl: String = "https://hubcloud.mov"
+}
+
+class HubCloudPw : HubCloud() {
+    override val name: String = "HubCloud PW"
+    override val mainUrl: String = "https://hubcloud.pw"
+}
+
 class VCloud : HubCloud() {
     override val name: String = "V-Cloud"
     override val mainUrl: String = "https://vcloud.*"
+}
+
+class VCloudZip : HubCloud() {
+    override val name: String = "V-Cloud Zip"
+    override val mainUrl: String = "https://vcloud.zip"
 }
 
 open class GDFlix : ExtractorApi() {
@@ -245,6 +286,22 @@ open class GDFlix : ExtractorApi() {
     ) {
         val baseUrl = extractBaseUrl(url)
         val doc = app.get(url, referer = referer ?: "$baseUrl/").document
+
+        // Handle GDFlix pack pages (/pack/...)
+        if (url.contains("/pack/", ignoreCase = true)) {
+            val fileLinks = doc.select("a[href*=/file/]").mapNotNull { a ->
+                val abs = resolveHref(a.attr("href"), baseUrl)
+                abs.takeIf { it.startsWith("http") }
+            }.distinct()
+            for (fileUrl in fileLinks) {
+                try {
+                    getUrl(fileUrl, url, subtitleCallback, callback)
+                } catch (_: Throwable) {
+                }
+            }
+            return
+        }
+
         val fileName = doc.select("ul > li.list-group-item:contains(Name)")
             .text()
             .substringAfter("Name :", "")
@@ -281,7 +338,7 @@ open class GDFlix : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt $tag$sizeLabel",
+                                name = "MoviesHunt Fix $tag$sizeLabel",
                                 url = link,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -307,7 +364,7 @@ open class GDFlix : ExtractorApi() {
                                 callback.invoke(
                                     newExtractorLink(
                                         source = name,
-                                        name = "MoviesHunt $btnTag$sizeLabel",
+                                        name = "MoviesHunt Fix $btnTag$sizeLabel",
                                         url = dlHref,
                                         type = ExtractorLinkType.VIDEO
                                     ) {
@@ -324,7 +381,7 @@ open class GDFlix : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [Cloud]$sizeLabel",
+                                name = "MoviesHunt Fix [Cloud]$sizeLabel",
                                 url = link,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -344,7 +401,7 @@ open class GDFlix : ExtractorApi() {
                         callback.invoke(
                             newExtractorLink(
                                 source = name,
-                                name = "MoviesHunt [Pixeldrain]$sizeLabel",
+                                name = "MoviesHunt Fix [Pixeldrain]$sizeLabel",
                                 url = pdUrl,
                                 type = ExtractorLinkType.VIDEO
                             ) {
@@ -366,7 +423,7 @@ open class GDFlix : ExtractorApi() {
                             callback.invoke(
                                 newExtractorLink(
                                     source = name,
-                                    name = "MoviesHunt [Instant DL]$sizeLabel",
+                                    name = "MoviesHunt Fix [Instant DL]$sizeLabel",
                                     url = finalUrl,
                                     type = ExtractorLinkType.VIDEO
                                 ) {
@@ -394,6 +451,16 @@ open class GDFlix : ExtractorApi() {
     }
 }
 
+class GDFlixDev : GDFlix() {
+    override val name: String = "GDFlix Dev"
+    override val mainUrl: String = "https://gdflix.dev"
+}
+
+class GDFlixVip : GDFlix() {
+    override val name: String = "GDFlix Vip"
+    override val mainUrl: String = "https://gdflix.vip"
+}
+
 class GDFlixApp : GDFlix() {
     override val mainUrl: String = "https://new.gdflix.*"
 }
@@ -412,4 +479,9 @@ class GDFlixNet : GDFlix() {
 
 class GDLink : GDFlix() {
     override val mainUrl: String = "https://gdlink.*"
+}
+
+class LncdGDFlix : GDFlix() {
+    override val name: String = "GDFlix LNCD"
+    override val mainUrl: String = "https://lncd-gdflix.pages.dev"
 }

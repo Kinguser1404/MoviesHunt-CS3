@@ -1,8 +1,6 @@
-package com.hunt
+package com.huntfix
 
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
-import com.lagradost.cloudstream3.LoadResponse.Companion.addScore
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import org.json.JSONArray
@@ -11,11 +9,12 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
 
-class MoviesHuntProvider : MainAPI() {
+class MoviesHuntFixProvider : MainAPI() {
     override var mainUrl: String = FALLBACK_MAIN_URL
-    override var name: String = "MoviesHunt"
+    override var name: String = "MoviesHunt Fix"
     override val hasMainPage: Boolean = true
-    override var lang: String = "hi"
+    // Set to "en" so it appears in the default Home source selector alongside MkvBase
+    override var lang: String = "en"
     override val hasDownloadSupport: Boolean = true
     override val supportedTypes: Set<TvType> = setOf(
         TvType.Movie,
@@ -34,9 +33,8 @@ class MoviesHuntProvider : MainAPI() {
             RegexOption.IGNORE_CASE
         )
         private val YEAR_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
-        private val RATING_REGEX = Regex("""IMDb\s*Rating\s*:\s*([0-9.]+)""", RegexOption.IGNORE_CASE)
         private val EXTRACTOR_HOST_REGEX = Regex(
-            """https?://(?:[\w-]+\.)?(?:hubcloud|vcloud|gdflix|gdlink|gofile|pixeldrain)\.""" ,
+            """https?://(?:[\w-]+\.)?(?:hubcloud|vcloud|gdflix|gdlink|gofile|pixeldrain|lncd-gdflix)\.""",
             RegexOption.IGNORE_CASE
         )
 
@@ -96,7 +94,6 @@ class MoviesHuntProvider : MainAPI() {
 
         val poster = normalizePoster(selectFirst("figure img")?.attr("src"))
         val label = selectFirst("span.video-label")?.text()?.trim().orEmpty()
-        val quality = getQualityFromString(label)
         val isSeries = title.contains("Season", ignoreCase = true) ||
             title.contains("WEB Series", ignoreCase = true) ||
             title.contains("Complete Series", ignoreCase = true) ||
@@ -105,12 +102,12 @@ class MoviesHuntProvider : MainAPI() {
         return if (isSeries) {
             newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
                 this.posterUrl = poster
-                this.quality = quality
+                if (label.isNotEmpty()) addQuality(label)
             }
         } else {
             newMovieSearchResponse(title, href, TvType.Movie) {
                 this.posterUrl = poster
-                this.quality = quality
+                if (label.isNotEmpty()) addQuality(label)
             }
         }
     }
@@ -121,7 +118,7 @@ class MoviesHuntProvider : MainAPI() {
         val url = "$base${request.data}$page/"
         val doc = app.get(url, referer = "$base/").document
         val items = doc.select("article.post").mapNotNull { it.toSearchResult(base) }
-        return newHomePageResponse(request.name, items, hasNext = items.isNotEmpty())
+        return newHomePageResponse(request.name, items)
     }
 
     /**
@@ -153,7 +150,7 @@ class MoviesHuntProvider : MainAPI() {
             if (title.isEmpty() || href.isEmpty()) continue
 
             val poster = normalizePoster(hit.optString("post_thumbnail"))
-            val quality = getQualityFromString(hit.optString("movie_quality").trim())
+            val qualityLabel = hit.optString("movie_quality").trim()
             val isSeries = title.contains("Season", ignoreCase = true) ||
                 title.contains("WEB Series", ignoreCase = true) ||
                 href.contains("season-", ignoreCase = true)
@@ -161,12 +158,12 @@ class MoviesHuntProvider : MainAPI() {
             val item = if (isSeries) {
                 newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
                     this.posterUrl = poster
-                    this.quality = quality
+                    if (qualityLabel.isNotEmpty()) addQuality(qualityLabel)
                 }
             } else {
                 newMovieSearchResponse(title, href, TvType.Movie) {
                     this.posterUrl = poster
-                    this.quality = quality
+                    if (qualityLabel.isNotEmpty()) addQuality(qualityLabel)
                 }
             }
             results.add(item)
@@ -189,14 +186,17 @@ class MoviesHuntProvider : MainAPI() {
             ?: YEAR_REGEX.find(title)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
-    private fun extractActors(doc: Document): List<String> {
+    private fun extractActors(doc: Document): List<ActorData> {
         val bodyText = doc.select(".single-service-content").text()
         val starsLine = Regex("""Stars\s*:\s*([^\n|]+)""", RegexOption.IGNORE_CASE)
             .find(bodyText)?.groupValues?.getOrNull(1)
             ?.substringBefore("Storyline")
             ?.substringBefore("Download")
             .orEmpty()
-        return starsLine.split(",").map { it.trim() }.filter { it.isNotEmpty() && it.length < 60 }
+        return starsLine.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.length < 60 }
+            .map { ActorData(Actor(it)) }
     }
 
     private fun extractPlot(doc: Document): String? {
@@ -256,8 +256,6 @@ class MoviesHuntProvider : MainAPI() {
             .map { it.attr("content").trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-        val bodyText = doc.select(".single-service-content").text()
-        val score = RATING_REGEX.find(bodyText)?.groupValues?.getOrNull(1)
 
         val dlDivs = doc.select("div.download-links-div")
         val allPairs = dlDivs.flatMap { extractHeadingLinkPairs(it) }
@@ -273,7 +271,9 @@ class MoviesHuntProvider : MainAPI() {
             for ((_, btnsDiv) in allPairs) {
                 for (a in btnsDiv.select("a.btn[href], a[href]")) {
                     val href = a.attr("href").trim()
-                    if (isUsefulHostLink(href) && (href.contains("abhilinks", true) || EXTRACTOR_HOST_REGEX.containsMatchIn(href))) {
+                    if (isUsefulHostLink(href) &&
+                        (href.contains("abhilinks", true) || EXTRACTOR_HOST_REGEX.containsMatchIn(href))
+                    ) {
                         movieUrls.add(href)
                     }
                 }
@@ -290,8 +290,7 @@ class MoviesHuntProvider : MainAPI() {
                 this.year = year
                 this.plot = plot
                 this.tags = tags
-                if (actors.isNotEmpty()) addActors(actors)
-                if (!score.isNullOrBlank()) addScore(score)
+                if (actors.isNotEmpty()) this.actors = actors
             }
         }
 
@@ -328,26 +327,20 @@ class MoviesHuntProvider : MainAPI() {
             val discoveredEpisodes = sortedSetOf<Int>()
             val epToUrls = mutableMapOf<Int, MutableSet<String>>()
 
-            if (singlePages.isNotEmpty()) {
-                val fetched = singlePages.amap { pageUrl ->
-                    try {
-                        val pageDoc = app.get(pageUrl, referer = targetUrl).document
-                        pageUrl to pageDoc
-                    } catch (_: Throwable) {
-                        pageUrl to null
-                    }
-                }
+            for (pageUrl in singlePages) {
+                val pageDoc = try {
+                    app.get(pageUrl, referer = targetUrl).document
+                } catch (_: Throwable) {
+                    null
+                } ?: continue
 
-                for ((pageUrl, pageDoc) in fetched) {
-                    if (pageDoc == null) continue
-                    val pairs = pageDoc.select("div.download-links-div")
-                        .flatMap { extractHeadingLinkPairs(it) }
-                    for ((h, _) in pairs) {
-                        val epNum = EPISODE_REGEX.find(h)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                        if (epNum != null && epNum > 0) {
-                            discoveredEpisodes.add(epNum)
-                            epToUrls.getOrPut(epNum) { linkedSetOf() }.add(pageUrl)
-                        }
+                val pairs = pageDoc.select("div.download-links-div")
+                    .flatMap { extractHeadingLinkPairs(it) }
+                for ((h, _) in pairs) {
+                    val epNum = EPISODE_REGEX.find(h)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    if (epNum != null && epNum > 0) {
+                        discoveredEpisodes.add(epNum)
+                        epToUrls.getOrPut(epNum) { linkedSetOf() }.add(pageUrl)
                     }
                 }
             }
@@ -371,10 +364,7 @@ class MoviesHuntProvider : MainAPI() {
                         }
                     )
                 }
-            }
-
-            // Include batch links if no individual episodes were discovered for this season
-            if (discoveredEpisodes.isEmpty() && (batchPages.isNotEmpty() || singlePages.isNotEmpty())) {
+            } else if (batchPages.isNotEmpty() || singlePages.isNotEmpty()) {
                 val fallbackUrls = (batchPages + singlePages).distinct()
                 val batchPayload = JSONObject().apply {
                     put("type", "batch")
@@ -398,8 +388,7 @@ class MoviesHuntProvider : MainAPI() {
             this.year = year
             this.plot = plot
             this.tags = tags
-            if (actors.isNotEmpty()) addActors(actors)
-            if (!score.isNullOrBlank()) addScore(score)
+            if (actors.isNotEmpty()) this.actors = actors
         }
     }
 
@@ -418,17 +407,19 @@ class MoviesHuntProvider : MainAPI() {
             val targetEp = payload.optInt("episode", -1)
             referer = payload.optString("referer").ifBlank { mainUrl }
             val urlsArr = payload.optJSONArray("urls") ?: JSONArray()
-            val urls = (0 until urlsArr.length()).mapNotNull { urlsArr.optString(it).takeIf(String::isNotBlank) }
+            val urls = (0 until urlsArr.length()).mapNotNull {
+                urlsArr.optString(it).takeIf(String::isNotBlank)
+            }
 
-            val results = urls.amap { pageUrl ->
+            for (pageUrl in urls) {
                 try {
                     if (!pageUrl.contains("abhilinks", ignoreCase = true)) {
-                        listOf(pageUrl)
+                        extractedLinks.add(pageUrl)
                     } else {
                         val doc = app.get(pageUrl, referer = referer).document
-                        val dlDivs = doc.select("div.download-links-div")
-                        val pairs = dlDivs.flatMap { extractHeadingLinkPairs(it) }
-                        val found = mutableListOf<String>()
+                        val pairs = doc.select("div.download-links-div")
+                            .flatMap { extractHeadingLinkPairs(it) }
+                        var matched = false
 
                         if (type == "episode" && targetEp > 0 && pairs.isNotEmpty()) {
                             for ((heading, btnsDiv) in pairs) {
@@ -436,28 +427,25 @@ class MoviesHuntProvider : MainAPI() {
                                 if (epNum == targetEp) {
                                     for (a in btnsDiv.select("a.btn[href], a[href]")) {
                                         val href = a.attr("href").trim()
-                                        if (isUsefulHostLink(href)) found.add(href)
+                                        if (isUsefulHostLink(href)) {
+                                            extractedLinks.add(href)
+                                            matched = true
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        // Fallback / movie / batch: grab all buttons inside .downloads-btns-div
-                        if (found.isEmpty()) {
+                        if (!matched) {
                             for (a in doc.select("div.downloads-btns-div a.btn[href], div.downloads-btns-div a[href]")) {
                                 val href = a.attr("href").trim()
-                                if (isUsefulHostLink(href)) found.add(href)
+                                if (isUsefulHostLink(href)) extractedLinks.add(href)
                             }
                         }
-
-                        found
                     }
                 } catch (_: Throwable) {
-                    emptyList()
                 }
             }
-
-            results.forEach { extractedLinks.addAll(it) }
         } else if (data.startsWith("http")) {
             if (data.contains("abhilinks", ignoreCase = true)) {
                 val doc = app.get(data, referer = mainUrl).document
@@ -472,11 +460,10 @@ class MoviesHuntProvider : MainAPI() {
 
         if (extractedLinks.isEmpty()) return false
 
-        extractedLinks.toList().amap { link ->
+        for (link in extractedLinks) {
             try {
                 loadExtractor(link, referer, subtitleCallback, callback)
             } catch (_: Throwable) {
-                false
             }
         }
         return true
