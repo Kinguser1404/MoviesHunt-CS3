@@ -7,20 +7,8 @@ import com.lagradost.cloudstream3.plugins.Plugin
 @CloudstreamPlugin
 class MoviesHuntFixPlugin : Plugin() {
     override fun load(context: Context) {
+        // Only register MainAPI; mirror extractors are called directly inside MoviesHuntFixProvider
+        // so this plugin never hijacks stream labels from ExtraFlix or other plugins.
         registerMainAPI(MoviesHuntFixProvider())
-        registerExtractorAPI(HubCloud())
-        registerExtractorAPI(HubCloudMov())
-        registerExtractorAPI(HubCloudPw())
-        registerExtractorAPI(VCloud())
-        registerExtractorAPI(VCloudZip())
-        registerExtractorAPI(GDFlix())
-        registerExtractorAPI(GDFlixDev())
-        registerExtractorAPI(GDFlixVip())
-        registerExtractorAPI(GDFlixApp())
-        registerExtractorAPI(GdFlix1())
-        registerExtractorAPI(GdFlix2())
-        registerExtractorAPI(GDFlixNet())
-        registerExtractorAPI(GDLink())
-        registerExtractorAPI(LncdGDFlix())
     }
 }

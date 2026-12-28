@@ -1,7 +1,7 @@
-version = 4
+version = 5
 
 cloudstream {
-    description = "Fixed MoviesHunt provider (lookup.php JSON search, h4/h5 AbhiLinks series support, movieshunt.cam, HubCloud/GDFlix/Pack extractors). Language set to en so it shows alongside MkvBase."
+    description = "Fixed MoviesHunt provider v5 — isolated extractors (no global label hijacking), lookup.php JSON search, h4/h5 AbhiLinks series, movieshunt.cam."
     authors = listOf("Faisal", "CustomFix")
     status = 1
     tvTypes = listOf("Movie", "TvSeries", "Anime")

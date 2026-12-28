@@ -462,7 +462,7 @@ class MoviesHuntFixProvider : MainAPI() {
 
         for (link in extractedLinks) {
             try {
-                loadExtractor(link, referer, subtitleCallback, callback)
+                resolveMoviesHuntMirror(link, referer, subtitleCallback, callback)
             } catch (_: Throwable) {
             }
         }

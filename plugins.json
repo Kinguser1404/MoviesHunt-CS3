@@ -2,15 +2,14 @@
   {
     "url": "https://raw.githubusercontent.com/Kinguser1404/MoviesHunt-CS3/main/MoviesHuntFix.cs3",
     "status": 1,
-    "version": 4,
+    "version": 5,
     "name": "MoviesHunt Fix",
     "internalName": "MoviesHuntFix",
     "authors": [
       "Faisal",
       "CustomFix"
     ],
-    "description": "Standalone MoviesHunt Fix (/lookup.php JSON search, h4/h5 AbhiLinks series, movieshunt.cam, HubCloud/GDFlix/Pack extractors). Language: en.",
-    "fileSize": 52963,
+    "description": "MoviesHunt Fix v5 \u2014 isolated extractors (no global label hijacking), lookup.php JSON search, h4/h5 AbhiLinks series, movieshunt.cam.",
     "repositoryUrl": "https://github.com/Kinguser1404/MoviesHunt-CS3",
     "language": "en",
     "tvTypes": [
@@ -20,6 +19,7 @@
     ],
     "iconUrl": "https://movieshunt.cam/wp-content/uploads/2024/11/favicon-icon.png",
     "apiVersion": 1,
-    "fileHash": "sha256-4ea89f66a2a330fb0fabea5330a01f473dd81a7c248f8e240c4d1486243ae768"
+    "fileSize": 53678,
+    "fileHash": "sha256-97f97160ed0cc63ae2d8ac48c009b255013a3a44e3b3a284fe915f0b40383064"
   }
 ]

@@ -40,6 +40,25 @@ private fun resolveHref(raw: String, base: String): String {
     }
 }
 
+private val internalHubCloud = HubCloud()
+private val internalGDFlix = GDFlix()
+
+suspend fun resolveMoviesHuntMirror(
+    url: String,
+    referer: String?,
+    subtitleCallback: (SubtitleFile) -> Unit,
+    callback: (ExtractorLink) -> Unit
+) {
+    val lower = url.lowercase()
+    when {
+        lower.contains("hubcloud.") || lower.contains("vcloud.") ->
+            internalHubCloud.getUrl(url, referer, subtitleCallback, callback)
+        lower.contains("gdflix.") || lower.contains("gdlink.") || lower.contains("lncd-gdflix.pages.dev") ->
+            internalGDFlix.getUrl(url, referer, subtitleCallback, callback)
+        else -> loadExtractor(url, referer, subtitleCallback, callback)
+    }
+}
+
 open class HubCloud : ExtractorApi() {
     override val name: String = "Hub-Cloud"
     override val mainUrl: String = "https://hubcloud.*"
